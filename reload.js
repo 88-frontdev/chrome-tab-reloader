@@ -125,6 +125,25 @@ const schedule = (time, prefs) => {
     const base = new Date(now);
     base.setHours(0, 0, 0, 0);
 
+    if (startPart.day === null && endPart.day === null &&
+        endPart.time.hh * 3600 + endPart.time.mm * 60 + endPart.time.ss <
+        startPart.time.hh * 3600 + startPart.time.mm * 60 + startPart.time.ss) {
+      const start = new Date(base);
+      const end = new Date(base);
+
+      if (now.getTime() < new Date(base).setHours(endPart.time.hh, endPart.time.mm, endPart.time.ss, 0)) {
+        start.setDate(start.getDate() - 1);
+      }
+      else {
+        end.setDate(end.getDate() + 1);
+      }
+
+      start.setHours(startPart.time.hh, startPart.time.mm, startPart.time.ss, 0);
+      end.setHours(endPart.time.hh, endPart.time.mm, endPart.time.ss, 0);
+
+      return now.getTime() >= start.getTime() && now.getTime() <= end.getTime();
+    }
+
     const start = new Date(base);
     const startDay = startPart.day === null ? start.getDay() : startPart.day;
     const startDelta = (startDay - start.getDay() + 7) % 7;
@@ -611,14 +630,17 @@ api.runtime.started(async () => {
     api.alarms.add('startup-restore', {
       when: Date.now() + prefs['startup-restore-delay']
     }, true);
-
-    // register only on startup call
-    api.alarms.fired(o => {
-      if (o.name === 'startup-restore') {
-        restore();
-      }
-    }, true);
   }
+  else {
+    restore();
+  }
+
+  // Register once on startup; delayed mode defers this call to the alarm.
+  api.alarms.fired(o => {
+    if (o.name === 'startup-restore') {
+      restore();
+    }
+  }, true);
 });
 
 /* make sure timers are current */
